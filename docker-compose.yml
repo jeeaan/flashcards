@@ -1,0 +1,8 @@
+services:
+  flashcards:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./cards:/app/cards
+    restart: unless-stopped

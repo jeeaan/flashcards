@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcards</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    padding: 1.2rem 2rem;
+    background: #16213e;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3);
+  }
+
+  header h1 { font-size: 1.3rem; font-weight: 600; }
+
+  .back-btn {
+    background: none;
+    border: 1px solid #555;
+    color: #ccc;
+    padding: .4rem .9rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: .85rem;
+    transition: .2s;
+  }
+  .back-btn:hover { background: #333; color: #fff; }
+  .back-btn.hidden { display: none; }
+
+  /* ---- LISTA ---- */
+  #file-list {
+    width: 100%;
+    max-width: 600px;
+    padding: 2rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+  }
+
+  .file-btn {
+    background: #0f3460;
+    border: none;
+    color: #eee;
+    padding: 1rem 1.2rem;
+    border-radius: 10px;
+    font-size: 1rem;
+    text-align: left;
+    cursor: pointer;
+    transition: .2s;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+  }
+  .file-btn:hover { background: #1a5276; transform: translateX(4px); }
+  .file-btn::before { content: "📄"; font-size: 1.2rem; }
+
+  #empty-msg {
+    text-align: center;
+    color: #888;
+    padding: 3rem;
+    font-size: 1.1rem;
+  }
+
+  /* ---- FLASHCARD VIEW ---- */
+  #card-view {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 640px;
+    padding: 2rem 1rem;
+    flex: 1;
+  }
+
+  .progress {
+    font-size: .85rem;
+    color: #888;
+    margin-bottom: 1rem;
+  }
+
+  .card-container {
+    width: 100%;
+    max-width: 520px;
+    height: 300px;
+    perspective: 1000px;
+    cursor: pointer;
+    margin-bottom: 1.5rem;
+  }
+
+  .card {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transition: transform 0.5s;
+    transform-style: preserve-3d;
+  }
+
+  .card.flipped { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    text-align: center;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    overflow-y: auto;
+  }
+
+  .card-front {
+    background: linear-gradient(135deg, #0f3460, #16213e);
+    border: 2px solid #1a5276;
+  }
+
+  .card-back {
+    background: linear-gradient(135deg, #1a5276, #0f3460);
+    border: 2px solid #e94560;
+    transform: rotateY(180deg);
+  }
+
+  .hint {
+    font-size: .75rem;
+    color: #666;
+    margin-bottom: 1.5rem;
+  }
+
+  .controls {
+    display: flex;
+    gap: .8rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ctrl-btn {
+    background: #16213e;
+    border: 1px solid #333;
+    color: #eee;
+    padding: .6rem 1.3rem;
+    border-radius: 8px;
+    font-size: .9rem;
+    cursor: pointer;
+    transition: .2s;
+  }
+  .ctrl-btn:hover { background: #1a5276; }
+  .ctrl-btn:disabled { opacity: .35; cursor: default; }
+
+  .score-bar {
+    display: flex;
+    gap: .5rem;
+    margin-top: 1.5rem;
+  }
+
+  .score-btn {
+    padding: .5rem 1.1rem;
+    border: none;
+    border-radius: 8px;
+    font-size: .85rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: .2s;
+  }
+  .score-btn:hover { transform: scale(1.05); }
+  .score-btn.again { background: #c0392b; color: #fff; }
+  .score-btn.hard  { background: #e67e22; color: #fff; }
+  .score-btn.good  { background: #27ae60; color: #fff; }
+  .score-btn.easy  { background: #2980b9; color: #fff; }
+
+  .kbd {
+    font-size: .7rem;
+    background: rgba(255,255,255,.15);
+    padding: .1rem .35rem;
+    border-radius: 3px;
+    margin-left: .3rem;
+  }
+
+  @media (max-width: 500px) {
+    .card-container { height: 260px; }
+    .card-face { font-size: 1rem; padding: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="back-btn hidden" id="backBtn" onclick="showList()">← Voltar</button>
+  <h1 id="title">Flashcards</h1>
+</header>
+
+<div id="file-list"></div>
+
+<div id="card-view">
+  <div class="progress" id="progress"></div>
+  <div class="card-container" id="cardContainer" onclick="flipCard()">
+    <div class="card" id="card">
+      <div class="card-face card-front" id="front"></div>
+      <div class="card-face card-back" id="back"></div>
+    </div>
+  </div>
+  <div class="hint" id="hint">clique para virar</div>
+  <div class="controls">
+    <button class="ctrl-btn" onclick="prev()" id="prevBtn">← Anterior</button>
+    <button class="ctrl-btn" onclick="shuffle()">🔀 Embaralhar</button>
+    <button class="ctrl-btn" onclick="next()" id="nextBtn">Próximo →</button>
+  </div>
+  <div class="score-bar" id="scoreBar">
+    <button class="score-btn again" onclick="score('again')">Again</button>
+    <button class="score-btn hard"  onclick="score('hard')">Hard</button>
+    <button class="score-btn good"  onclick="score('good')">Good</button>
+    <button class="score-btn easy"  onclick="score('easy')">Easy</button>
+  </div>
+</div>
+
+<script>
+  let allCards = [];
+  let idx = 0;
+  let currentFile = '';
+
+  async function loadFiles() {
+    const res = await fetch('/api/csvs');
+    const files = await res.json();
+    const el = document.getElementById('file-list');
+    if (!files.length) {
+      el.innerHTML = '<div id="empty-msg">Nenhum arquivo .csv encontrado.</div>';
+      return;
+    }
+    el.innerHTML = files.map(f =>
+      `<button class="file-btn" onclick="loadCSV('${f}')">${f.replace('.csv','')}</button>`
+    ).join('');
+  }
+
+  async function loadCSV(file) {
+    currentFile = file;
+    const res = await fetch('/api/csv?file=' + encodeURIComponent(file));
+    allCards = await res.json();
+    idx = 0;
+    document.getElementById('title').textContent = file.replace('.csv','');
+    document.getElementById('file-list').style.display = 'none';
+    document.getElementById('card-view').style.display = 'flex';
+    document.getElementById('backBtn').classList.remove('hidden');
+    showCard();
+  }
+
+  function showList() {
+    document.getElementById('file-list').style.display = 'flex';
+    document.getElementById('card-view').style.display = 'none';
+    document.getElementById('backBtn').classList.add('hidden');
+    document.getElementById('title').textContent = 'Flashcards';
+  }
+
+  function showCard() {
+    const card = document.getElementById('card');
+    card.classList.remove('flipped');
+    const c = allCards[idx];
+    document.getElementById('front').textContent = c.front;
+    document.getElementById('back').textContent = c.back;
+    document.getElementById('progress').textContent = `${idx+1} / ${allCards.length}`;
+    document.getElementById('prevBtn').disabled = idx === 0;
+    document.getElementById('nextBtn').disabled = idx === allCards.length - 1;
+  }
+
+  function flipCard() {
+    document.getElementById('card').classList.toggle('flipped');
+    const flipped = document.getElementById('card').classList.contains('flipped');
+    document.getElementById('hint').textContent = flipped ? 'clique para voltar' : 'clique para virar';
+  }
+
+  function next() {
+    if (idx < allCards.length - 1) { idx++; showCard(); }
+  }
+
+  function prev() {
+    if (idx > 0) { idx--; showCard(); }
+  }
+
+  function shuffle() {
+    for (let i = allCards.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [allCards[i], allCards[j]] = [allCards[j], allCards[i]];
+    }
+    idx = 0;
+    showCard();
+  }
+
+  function score(level) {
+    if (idx < allCards.length - 1) { idx++; showCard(); }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (document.getElementById('card-view').style.display !== 'flex') return;
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+    else if (e.key === 'ArrowRight') next();
+    else if (e.key === 'ArrowLeft') prev();
+    else if (e.key === '1') score('again');
+    else if (e.key === '2') score('hard');
+    else if (e.key === '3') score('good');
+    else if (e.key === '4') score('easy');
+  });
+
+  loadFiles();
+</script>
+</body>
+</html>

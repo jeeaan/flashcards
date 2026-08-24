@@ -1,0 +1,4 @@
+cards/
+.git/
+__pycache__/
+*.pyc
